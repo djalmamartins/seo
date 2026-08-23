@@ -3,7 +3,7 @@
   "description": "Official SEO component for MovesOS",
   "type": "library",
   "license": "MIT",
-  "keywords": ["seo", "meta tags", "open graph", "twitter card", "movesos"],
+  "keywords": ["seo", "meta tags", "open graph", "structured data", "local business", "movesos"],
   "homepage": "http://www.moves.com.br",
   "authors": [
     {

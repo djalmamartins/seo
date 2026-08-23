@@ -11,6 +11,8 @@ abstract class MetaTags
 {
     /** @var array<string, array{element: string, attribute: string, key: string, content: string}> */
     protected array $tags = [];
+    /** @var array<string, array<string, mixed>> */
+    protected array $structured = [];
     protected object $values;
 
     public function __construct()
@@ -66,7 +68,18 @@ abstract class MetaTags
 
     public function render(): string
     {
-        return implode("\n", array_map([$this, 'renderTag'], $this->tags));
+        $output = array_map([$this, 'renderTag'], $this->tags);
+        foreach ($this->structured as $schema) {
+            $json = json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+            $output[] = '<script type="application/ld+json">' . $json . '</script>';
+        }
+        return implode("\n", $output);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public function structured(): array
+    {
+        return $this->structured;
     }
 
     /** @return array<string, array{element: string, attribute: string, key: string, content: string}> */

@@ -6,6 +6,9 @@ namespace MovesCode\Seo;
 
 final class Seo extends MetaTags
 {
+    /** @var list<string> */
+    private array $socialProfiles = [];
+
     public function optimize(string $title, string $description, string $url, string $image, bool $follow = true): self
     {
         $this->data($title, $description, $url, $image);
@@ -14,12 +17,10 @@ final class Seo extends MetaTags
         $this->setTag('robots', 'meta', 'name', 'robots', $follow ? 'index, follow' : 'noindex, nofollow');
         $this->setTag('canonical', 'link', 'rel', 'canonical', $url);
 
-        foreach (['og' => 'property', 'twitter' => 'name'] as $prefix => $attribute) {
-            $this->setTag($prefix . '.url', 'meta', $attribute, $prefix . ':url', $url);
-            $this->setTag($prefix . '.title', 'meta', $attribute, $prefix . ':title', $title);
-            $this->setTag($prefix . '.image', 'meta', $attribute, $prefix . ':image', $image);
-            $this->setTag($prefix . '.description', 'meta', $attribute, $prefix . ':description', $description);
-        }
+        $this->setTag('og.url', 'meta', 'property', 'og:url', $url);
+        $this->setTag('og.title', 'meta', 'property', 'og:title', $title);
+        $this->setTag('og.image', 'meta', 'property', 'og:image', $image);
+        $this->setTag('og.description', 'meta', 'property', 'og:description', $description);
 
         $this->setTag('item.url', 'meta', 'itemprop', 'url', $url);
         $this->setTag('item.name', 'meta', 'itemprop', 'name', $title);
@@ -28,12 +29,10 @@ final class Seo extends MetaTags
         return $this;
     }
 
-    public function publisher(string $facebookPage, ?string $facebookAuthor = null, ?string $googlePage = null, ?string $googleAuthor = null): self
+    public function publisher(string $facebookPage, ?string $facebookAuthor = null): self
     {
         $this->setTag('article.publisher', 'meta', 'property', 'article:publisher', $this->socialUrl('facebook.com', $facebookPage));
         $this->setTag('article.author', 'meta', 'property', 'article:author', $this->socialUrl('facebook.com', $facebookAuthor));
-        $this->setTag('google.publisher', 'link', 'rel', 'publisher', $googlePage);
-        $this->setTag('google.author', 'link', 'rel', 'author', $googleAuthor);
         return $this;
     }
 
@@ -45,12 +44,41 @@ final class Seo extends MetaTags
         return $this;
     }
 
-    public function twitterCard(string $creator, string $site, string $domain, ?string $card = null): self
+    /** @param array<string, string|null> $profiles */
+    public function socialProfiles(array $profiles): self
     {
-        $this->setTag('twitter.site', 'meta', 'name', 'twitter:site', $site);
-        $this->setTag('twitter.domain', 'meta', 'name', 'twitter:domain', $domain);
-        $this->setTag('twitter.creator', 'meta', 'name', 'twitter:creator', $creator);
-        $this->setTag('twitter.card', 'meta', 'name', 'twitter:card', $card ?? 'summary_large_image');
+        $supported = ['facebook', 'instagram', 'tiktok', 'google_business', 'linkedin', 'youtube', 'pinterest', 'threads'];
+        $this->socialProfiles = [];
+        foreach ($profiles as $network => $url) {
+            if (!in_array($network, $supported, true) || $url === null || !filter_var($url, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            $this->socialProfiles[] = $url;
+        }
+        foreach ($this->structured as &$schema) {
+            if (in_array($schema['@type'] ?? null, ['Organization', 'LocalBusiness'], true)) {
+                $schema['sameAs'] = $this->socialProfiles;
+            }
+        }
+        return $this;
+    }
+
+    public function organization(string $name, string $url, string $logo, ?string $description = null): self
+    {
+        $schema = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => $name, 'url' => $url, 'logo' => $logo];
+        if ($description !== null && trim($description) !== '') $schema['description'] = $description;
+        if ($this->socialProfiles !== []) $schema['sameAs'] = $this->socialProfiles;
+        $this->structured['organization'] = $schema;
+        return $this;
+    }
+
+    /** @param array{streetAddress:string,addressLocality:string,addressRegion?:string,postalCode:string,addressCountry:string} $address */
+    public function localBusiness(string $name, string $url, string $image, array $address, ?string $telephone = null, string $type = 'LocalBusiness'): self
+    {
+        $schema = ['@context' => 'https://schema.org', '@type' => $type, 'name' => $name, 'url' => $url, 'image' => $image, 'address' => ['@type' => 'PostalAddress'] + $address];
+        if ($telephone !== null && trim($telephone) !== '') $schema['telephone'] = $telephone;
+        if ($this->socialProfiles !== []) $schema['sameAs'] = $this->socialProfiles;
+        $this->structured['local_business'] = $schema;
         return $this;
     }
 
